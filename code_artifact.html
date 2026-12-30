@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理驾驶舱项目 - 问题跟踪清单</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts: Inter & Noto Sans SC -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- 引入 FontAwesome 图标库 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans SC', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            800: '#1e40af',
+                            900: '#1e3a8a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 自定义滚动条与动画 */
+        body {
+            background-color: #f3f4f6;
+            color: #1f2937;
+        }
+        .fade-in {
+            animation: fadeIn 0.2s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .modal-backdrop {
+            background-color: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(4px);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- 顶部导航栏 -->
+    <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-brand-600 flex items-center justify-center shadow-inner">
+                    <i class="fa-solid fa-gauge-high text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2">
+                        管理驾驶舱项目 · 问题跟踪清单
+                        <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-400/30">
+                            共 17 条记录
+                        </span>
+                    </h1>
+                    <p class="text-xs text-slate-400 mt-0.5">数据来源：管理驾驶舱项目沟通群聊天截图（图1 ~ 图8）</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+                <button onclick="resetAllFilters()" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-rotate-left"></i> 重置筛选
+                </button>
+                <button onclick="exportToCSV()" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium bg-amber-500 hover:bg-amber-600 text-slate-900 shadow-sm transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-file-excel"></i> 导出 CSV / Excel
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- 项目组要求备注横幅 -->
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 flex items-start gap-3 shadow-sm">
+            <div class="w-8 h-8 rounded-lg bg-brand-800 text-white flex items-center justify-center shrink-0 mt-0.5">
+                <i class="fa-solid fa-bullhorn text-sm"></i>
+            </div>
+            <div class="text-sm text-slate-700 leading-relaxed">
+                <span class="font-semibold text-brand-900">项目组跟踪要求（图5，廖雪葳 Vicky）：</span>
+                <span class="text-brand-700 font-medium">@彭业堂 @巫晓秦</span> 群里的问题记录跟踪，
+                <span class="font-medium text-slate-900">明建</span> 和 <span class="font-medium text-slate-900">晓宾</span>
+                改完之后自测完，再进行验证。
+                <span class="inline-flex items-center gap-1 ml-2 px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700">
+                    <i class="fa-solid fa-check"></i> 彭业堂已回复 OK
+                </span>
+            </div>
+        </div>
+
+        <!-- 顶部统计栏 -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-4" id="stats-bar">
+            <div class="bg-white rounded-xl p-4 sm:p-5 border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs sm:text-sm font-medium text-slate-500">总问题数</p>
+                    <p class="text-2xl sm:text-3xl font-bold text-slate-900 mt-1" id="stat-total">0</p>
+                </div>
+                <div class="w-11 h-11 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+                    <i class="fa-solid fa-list-check text-lg"></i>
+                </div>
+            </div>
+            <div class="bg-white rounded-xl p-4 sm:p-5 border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs sm:text-sm font-medium text-amber-600">待处理</p>
+                    <p class="text-2xl sm:text-3xl font-bold text-amber-600 mt-1" id="stat-pending">0</p>
+                </div>
+                <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                    <i class="fa-solid fa-clock text-lg"></i>
+                </div>
+            </div>
+            <div class="bg-white rounded-xl p-4 sm:p-5 border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs sm:text-sm font-medium text-brand-700">排查中 / 待验证</p>
+                    <p class="text-2xl sm:text-3xl font-bold text-brand-700 mt-1" id="stat-inprogress">0</p>
+                </div>
+                <div class="w-11 h-11 rounded-xl bg-blue-50 text-brand-700 flex items-center justify-center">
+                    <i class="fa-solid fa-magnifying-glass-chart text-lg"></i>
+                </div>
+            </div>
+            <div class="bg-white rounded-xl p-4 sm:p-5 border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs sm:text-sm font-medium text-emerald-600">已完成</p>
+                    <p class="text-2xl sm:text-3xl font-bold text-emerald-600 mt-1" id="stat-done">0</p>
+                </div>
+                <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                    <i class="fa-solid fa-circle-check text-lg"></i>
+                </div>
+            </div>
+        </section>
+
+        <!-- 筛选与视图切换工具栏 -->
+        <section class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+                <!-- 关键词搜索 -->
+                <div class="md:col-span-4 relative">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                    <input type="text" id="search-input" oninput="renderIssues()" placeholder="搜索编号、描述、提出人或负责人..."
+                        class="w-full pl-9 pr-4 py-2.5 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:border-brand-600 transition">
+                </div>
+
+                <!-- 业务模块筛选 -->
+                <div class="md:col-span-2">
+                    <select id="filter-module" onchange="renderIssues()" class="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand-600">
+                        <option value="all">所有业务模块</option>
+                        <option value="资管">资管</option>
+                        <option value="中艺">中艺</option>
+                        <option value="泰国业务">泰国业务</option>
+                        <option value="润爱">润爱</option>
+                        <option value="通用/AI摘要">通用 / AI摘要</option>
+                    </select>
+                </div>
+
+                <!-- 负责人筛选 -->
+                <div class="md:col-span-2">
+                    <select id="filter-owner" onchange="renderIssues()" class="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand-600">
+                        <option value="all">所有负责人</option>
+                        <option value="田明建">田明建</option>
+                        <option value="张晓宾">张晓宾</option>
+                        <option value="王子晗">王子晗</option>
+                        <option value="冯慧宇">冯慧宇</option>
+                        <option value="王了哈">王了哈</option>
+                    </select>
+                </div>
+
+                <!-- 状态筛选 -->
+                <div class="md:col-span-2">
+                    <select id="filter-status" onchange="renderIssues()" class="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand-600">
+                        <option value="all">所有状态</option>
+                        <option value="待处理">待处理</option>
+                        <option value="排查中">排查中</option>
+                        <option value="已修复待验证">已修复待验证</option>
+                        <option value="已完成">已完成</option>
+                    </select>
+                </div>
+
+                <!-- 视图切换 -->
+                <div class="md:col-span-2 flex items-center justify-end">
+                    <div class="inline-flex rounded-lg border border-slate-300 bg-slate-100 p-1 w-full md:w-auto">
+                        <button id="btn-card-view" onclick="switchView('card')" class="flex-1 md:flex-none px-3 py-1.5 rounded-md text-xs font-medium bg-white text-brand-800 shadow-sm transition flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-grip"></i> 卡片
+                        </button>
+                        <button id="btn-table-view" onclick="switchView('table')" class="flex-1 md:flex-none px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-table-list"></i> 表格
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between text-xs text-slate-500 pt-1 border-t border-slate-100">
+                <span id="result-count">当前显示 17 条问题</span>
+                <span class="hidden sm:inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-circle-info text-brand-600"></i>
+                    点击卡片中的“上传原始截图”可将本地聊天图片绑定到对应问题并自动保存在浏览器本地
+                </span>
+            </div>
+        </section>
+
+        <!-- 问题清单容器：卡片视图 -->
+        <section id="card-view-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 fade-in">
+            <!-- 动态渲染 -->
+        </section>
+
+        <!-- 问题清单容器：表格视图 -->
+        <section id="table-view-container" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden fade-in">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                            <th class="py-3.5 px-4 whitespace-nowrap">编号</th>
+                            <th class="py-3.5 px-4 whitespace-nowrap">业务模块</th>
+                            <th class="py-3.5 px-4 min-w-[260px]">问题描述</th>
+                            <th class="py-3.5 px-4 whitespace-nowrap">提出人 / @负责人</th>
+                            <th class="py-3.5 px-4 whitespace-nowrap">优先级</th>
+                            <th class="py-3.5 px-4 whitespace-nowrap">当前状态</th>
+                            <th class="py-3.5 px-4 whitespace-nowrap text-center">来源截图</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body" class="divide-y divide-slate-100 text-sm">
+                        <!-- 动态渲染 -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 空状态提示 -->
+        <div id="empty-state" class="hidden bg-white rounded-xl border border-slate-200 p-12 text-center">
+            <div class="w-14 h-14 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                <i class="fa-solid fa-folder-open text-2xl"></i>
+            </div>
+            <h3 class="text-base font-semibold text-slate-800">没有匹配的问题记录</h3>
+            <p class="text-sm text-slate-500 mt-1">请尝试调整搜索关键词或筛选条件。</p>
+            <button onclick="resetAllFilters()" class="mt-4 px-4 py-2 rounded-lg text-sm font-medium bg-brand-600 text-white hover:bg-brand-700 transition">
+                清空筛选条件
+            </button>
+        </div>
+
+    </main>
+
+    <!-- 隐藏的文件上传控件 -->
+    <input type="file" id="global-image-uploader" accept="image/*" class="hidden">
+
+    <!-- 图片大图预览弹窗 -->
+    <div id="image-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4" onclick="closeImageModal(event)">
+        <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl" onclick="event.stopPropagation()">
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div>
+                    <h3 class="text-base font-bold text-slate-900 flex items-center gap-2" id="modal-title">
+                        <span class="px-2 py-0.5 rounded bg-brand-100 text-brand-800 text-xs font-semibold" id="modal-id">ISS-001</span>
+                        <span id="modal-source">来源：图1</span>
+                    </h3>
+                    <p class="text-xs text-slate-500 mt-0.5" id="modal-desc"></p>
+                </div>
+                <button onclick="closeImageModal()" class="w-8 h-8 rounded-lg hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="flex-1 overflow-auto p-6 bg-slate-900/5 flex flex-col items-center justify-center min-h-[320px]" id="modal-body">
+                <!-- 动态插入图片或占位说明 -->
+            </div>
+            <div class="px-5 py-3.5 border-t border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs text-slate-500" id="modal-tip">提示：上传的截图保存在浏览器本地存储 (localStorage) 中</span>
+                <div class="flex items-center gap-2">
+                    <button id="modal-upload-btn" class="px-3.5 py-2 rounded-lg text-xs font-medium bg-brand-600 hover:bg-brand-700 text-white transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-cloud-arrow-up"></i> 替换 / 上传原始截图
+                    </button>
+                    <button id="modal-remove-btn" class="hidden px-3.5 py-2 rounded-lg text-xs font-medium bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-trash-can"></i> 移除图片
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 轻量提示 Toast -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 transition">
+        <i class="fa-solid fa-circle-check text-emerald-400"></i>
+        <span id="toast-message">操作成功</span>
+    </div>
+
+    <script>
+        // 存储键名
+        const STORAGE_KEY_STATUS = 'cockpit_issues_status_v1';
+        const STORAGE_KEY_IMAGES = 'cockpit_issues_images_v1';
+
+        // 从聊天记录截图中提取的全部 17 条真实问题数据
+        const INITIAL_ISSUES = [
+            {
+                id: 'ISS-001',
+                module: '资管',
+                category: '资管',
+                title: 'Y轴学生公寓要单独区分',
+                description: '各项目月度出租率趋势图中，学生公寓数值远高于其他项目，建议Y轴单独区分。',
+                reporter: '冯慧宇',
+                assignees: ['待分配'],
+                status: '待处理',
+                priority: '中',
+                source: '图1',
+                note: '图1 · 资管项目月度出租率趋势图红框标注'
+            },
+            {
+                id: 'ISS-002',
+                module: '资管',
+                category: '资管',
+                title: '出租率和租金收缴率应去掉整体，租户数量为空',
+                description: '需确认“租户数量”是否与上方“新增租户”指标重复。',
+                reporter: '冯慧宇',
+                assignees: ['待分配'],
+                status: '排查中',
+                priority: '高',
+                source: '图1',
+                note: '图1 · 招商去化与租约经营卡片红框标注'
+            },
+            {
+                id: 'ISS-003',
+                module: '资管',
+                category: '资管',
+                title: 'NOI回报率为空',
+                description: '创收增值模块下 NOI回报率趋势为空，需排查数据源。',
+                reporter: '冯慧宇',
+                assignees: ['待分配'],
+                status: '待处理',
+                priority: '高',
+                source: '图1',
+                note: '图1 · 创收增值模块 NOI 回报率趋势图'
+            },
+            {
+                id: 'ISS-004',
+                module: '资管/通用',
+                category: '资管',
+                title: '到期合同面积期间不明确',
+                description: '需明确这是什么期间的到期合同面积（本月、近半年还是近12个月？）。',
+                reporter: '群反馈',
+                assignees: ['王子晗', '张晓宾', '冯慧宇'],
+                status: '待处理',
+                priority: '中',
+                source: '图2',
+                note: '图2 · 到期合同面积指标卡片红框标注'
+            },
+            {
+                id: 'ISS-005',
+                module: '中艺/通用',
+                category: '中艺',
+                title: '库存金额为空',
+                description: '页面中库存金额指标为空，需排查数据原因。',
+                reporter: '群反馈',
+                assignees: ['王了哈', '张晓宾', '冯慧宇'],
+                status: '待处理',
+                priority: '高',
+                source: '图2',
+                note: '图2 · 库存金额指标为空截图'
+            },
+            {
+                id: 'ISS-006',
+                module: '通用',
+                category: '通用/AI摘要',
+                title: '趋势图应放每月趋势而非累计趋势',
+                description: '图中红框标注位置应该放每月的趋势，不应该放累计的趋势（张晓宾已回复 OK）。',
+                reporter: '群反馈',
+                assignees: ['张晓宾'],
+                status: '排查中',
+                priority: '中',
+                source: '图2',
+                note: '图2 · 趋势图红框标注，张晓宾已 OK 确认'
+            },
+            {
+                id: 'ISS-007',
+                module: '通用',
+                category: '通用/AI摘要',
+                title: '确认趋势图断点是否为真实数据缺失',
+                description: '先确认一下数据是不是真的有断点/没有数据。',
+                reporter: '廖雪葳 / 蔡瑜',
+                assignees: ['张晓宾'],
+                status: '排查中',
+                priority: '中',
+                source: '图3',
+                note: '图3 · 回复讨论趋势图数据断点问题'
+            },
+            {
+                id: 'ISS-008',
+                module: '泰国业务',
+                category: '泰国业务',
+                title: '平台切换时“资本大厦”默认选中异常',
+                description: '移动端-业务穿透-泰国，从其他平台切换到泰国平台时，“资本大厦”按钮会默认和“全部”一起选中状态，应该只有“全部”需要默认选中。',
+                reporter: '王子晗',
+                assignees: ['田明建'],
+                status: '待处理',
+                priority: '高',
+                source: '图3',
+                note: '图3 · 移动端业务穿透-泰国页面截图'
+            },
+            {
+                id: 'ISS-009',
+                module: '中艺',
+                category: '中艺',
+                title: '门店/电商营业额改为柱状图并排查库存金额',
+                description: '中艺自选指标-门店营业额和电商营业额，如果确实有很多当日数据为空的，就把这两个指标的折线图改成柱状图；另外麻烦看一下库存金额为啥没数。',
+                reporter: '王了哈',
+                assignees: ['田明建', '张晓宾'],
+                status: '待处理',
+                priority: '中',
+                source: '图4',
+                note: '图4 · 中艺营业额折线图改柱状图反馈'
+            },
+            {
+                id: 'ISS-010',
+                module: '泰国业务',
+                category: '泰国业务',
+                title: '泰国两个指标增加“写字楼”标签',
+                description: '泰国的“出租率”、“平均租金”两个指标，在自选库和智能摘要的指标卡片里，加上“写字楼”标签（如：出租率-写字楼、平均租金-写字楼）。',
+                reporter: '群反馈',
+                assignees: ['田明建'],
+                status: '待处理',
+                priority: '低',
+                source: '图4',
+                note: '图4 · 自选库泰国指标弹窗红框标注'
+            },
+            {
+                id: 'ISS-011',
+                module: '泰国业务',
+                category: '泰国业务',
+                title: '删除泰国酒店的“行业水平”对比',
+                description: '泰国酒店“房价水平”模块中的“行业水平”需要删除。',
+                reporter: '冯慧宇',
+                assignees: ['田明建'],
+                status: '待处理',
+                priority: '中',
+                source: '图5',
+                note: '图5 · 泰国酒店房价水平模块红框标注'
+            },
+            {
+                id: 'ISS-012',
+                module: 'AI/通用',
+                category: '通用/AI摘要',
+                title: '智能摘要文案逻辑互斥',
+                description: '摘要中“收入及回款规模表现良好”与“回款压力有所上升”逻辑互斥，待数据稳定后需调整提示词区分业务逻辑。',
+                reporter: '蔡瑜',
+                assignees: ['王子晗'],
+                status: '待处理',
+                priority: '高',
+                source: '图5',
+                note: '图5 · 智能摘要截图红框标注文案冲突处'
+            },
+            {
+                id: 'ISS-013',
+                module: '泰国业务',
+                category: '泰国业务',
+                title: '去掉写字楼和商场的出租率预定指标',
+                description: '移动端-业务穿透-泰国业务，写字楼和商场的出租率预定指标请去掉。',
+                reporter: '徐慧杰',
+                assignees: ['田明建', '张晓宾'],
+                status: '待处理',
+                priority: '中',
+                source: '图5',
+                note: '图5 · 移动端泰国业务出租率指标红框标注'
+            },
+            {
+                id: 'ISS-014',
+                module: '中艺',
+                category: '中艺',
+                title: '排查营业额断点及品类分布按一级大类展示',
+                description: '排查门店营业额和电商营业额的断点（是否当天无销售记录）；下面的品类分布按照一级大类分布（珠宝、工艺、服装、其他）。',
+                reporter: '冯慧宇',
+                assignees: ['张晓宾'],
+                status: '排查中',
+                priority: '高',
+                source: '图6',
+                note: '图6 · 门店/电商营业额断点与品类分布截图'
+            },
+            {
+                id: 'ISS-015',
+                module: '润爱',
+                category: '润爱',
+                title: '润爱品牌指标与大屏同步',
+                description: '润爱的品牌要和大屏同步一下（润爱家居、润爱医护、润爱康乐、润爱教育）。',
+                reporter: '王子晗',
+                assignees: ['田明建'],
+                status: '待处理',
+                priority: '中',
+                source: '图6',
+                note: '图6 · 润爱品牌数据与大屏对比截图'
+            },
+            {
+                id: 'ISS-016',
+                module: '泰国业务',
+                category: '泰国业务',
+                title: '泰国PC大屏及移动端同比显示异常',
+                description: '泰国PC大屏有几个同比的显示情况不对，移动端里也有部分错误。',
+                reporter: '徐慧杰',
+                assignees: ['田明建'],
+                status: '待处理',
+                priority: '高',
+                source: '图7',
+                note: '图7 · 泰国PC大屏多处红框标注同比异常'
+            },
+            {
+                id: 'ISS-017',
+                module: '通用/自选库',
+                category: '通用/AI摘要',
+                title: '删除“应收账款余额”指标',
+                description: '应收账款余额这个指标删掉，之前给的清单里没有这个指标。',
+                reporter: '王子晗',
+                assignees: ['田明建'],
+                status: '待处理',
+                priority: '低',
+                source: '图8',
+                note: '图8 · 自选库“应收账款余额”红框标注'
+            }
+        ];
+
+        // 全局状态
+        let issues = [];
+        let imageMap = {};
+        let currentView = 'card';
+        let activeUploadIssueId = null;
+
+        // 初始化加载
+        function init() {
+            const savedStatuses = JSON.parse(localStorage.getItem(STORAGE_KEY_STATUS) || '{}');
+            issues = INITIAL_ISSUES.map(item => ({
+                ...item,
+                status: savedStatuses[item.id] || item.status
+            }));
+
+            try {
+                imageMap = JSON.parse(localStorage.getItem(STORAGE_KEY_IMAGES) || '{}');
+            } catch (e) {
+                imageMap = {};
+            }
+
+            // 绑定全局图片上传事件
+            const uploader = document.getElementById('global-image-uploader');
+            uploader.addEventListener('change', handleImageSelected);
+
+            renderIssues();
+        }
+
+        // 获取筛选后的问题
+        function getFilteredIssues() {
+            const search = document.getElementById('search-input').value.trim().toLowerCase();
+            const mod = document.getElementById('filter-module').value;
+            const owner = document.getElementById('filter-owner').value;
+            const status = document.getElementById('filter-status').value;
+
+            return issues.filter(item => {
+                const matchSearch = !search ||
+                    item.id.toLowerCase().includes(search) ||
+                    item.title.toLowerCase().includes(search) ||
+                    item.description.toLowerCase().includes(search) ||
+                    item.reporter.toLowerCase().includes(search) ||
+                    item.assignees.some(a => a.toLowerCase().includes(search));
+
+                const matchModule = mod === 'all' || item.category === mod || item.module.includes(mod);
+                const matchOwner = owner === 'all' || item.assignees.includes(owner) || item.reporter.includes(owner);
+                const matchStatus = status === 'all' || item.status === status;
+
+                return matchSearch && matchModule && matchOwner && matchStatus;
+            });
+        }
+
+        // 更新顶部统计数字
+        function updateStats() {
+            document.getElementById('stat-total').textContent = issues.length;
+            document.getElementById('stat-pending').textContent = issues.filter(i => i.status === '待处理').length;
+            document.getElementById('stat-inprogress').textContent = issues.filter(i => i.status === '排查中' || i.status === '已修复待验证').length;
+            document.getElementById('stat-done').textContent = issues.filter(i => i.status === '已完成').length;
+        }
+
+        // 状态样式映射
+        function getStatusClasses(status) {
+            switch (status) {
+                case '待处理': return 'bg-amber-50 text-amber-700 border-amber-200';
+                case '排查中': return 'bg-blue-50 text-brand-700 border-blue-200';
+                case '已修复待验证': return 'bg-purple-50 text-purple-700 border-purple-200';
+                case '已完成': return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                default: return 'bg-slate-50 text-slate-700 border-slate-200';
+            }
+        }
+
+        // 优先级样式映射
+        function getPriorityBadge(priority) {
+            if (priority === '高') return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200"><i class="fa-solid fa-fire text-[10px]"></i> 高</span>';
+            if (priority === '中') return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">中</span>';
+            return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">低</span>';
+        }
+
+        // 模块标签样式
+        function getModuleBadge(moduleName) {
+            let color = 'bg-slate-100 text-slate-700';
+            if (moduleName.includes('资管')) color = 'bg-blue-100 text-blue-800';
+            else if (moduleName.includes('中艺')) color = 'bg-indigo-100 text-indigo-800';
+            else if (moduleName.includes('泰国')) color = 'bg-amber-100 text-amber-800';
+            else if (moduleName.includes('润爱')) color = 'bg-emerald-100 text-emerald-800';
+            else if (moduleName.includes('AI')) color = 'bg-purple-100 text-purple-800';
+            return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${color}">${moduleName}</span>`;
+        }
+
+        // 渲染视图
+        function renderIssues() {
+            updateStats();
+            const filtered = getFilteredIssues();
+            document.getElementById('result-count').textContent = `当前显示 ${filtered.length} 条问题（总计 ${issues.length} 条）`;
+
+            const cardContainer = document.getElementById('card-view-container');
+            const tableContainer = document.getElementById('table-view-container');
+            const tableBody = document.getElementById('table-body');
+            const emptyState = document.getElementById('empty-state');
+
+            if (filtered.length === 0) {
+                cardContainer.classList.add('hidden');
+                tableContainer.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                return;
+            } else {
+                emptyState.classList.add('hidden');
+                if (currentView === 'card') {
+                    cardContainer.classList.remove('hidden');
+                    tableContainer.classList.add('hidden');
+                } else {
+                    cardContainer.classList.add('hidden');
+                    tableContainer.classList.remove('hidden');
+                }
+            }
+
+            // 渲染卡片视图
+            cardContainer.innerHTML = filtered.map(item => {
+                const hasImg = !!imageMap[item.id];
+                const assigneesHtml = item.assignees.map(a =>
+                    `<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-brand-800 font-medium text-xs">@${a}</span>`
+                ).join(' ');
+
+                return `
+                <article class="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition flex flex-col overflow-hidden">
+                    <!-- 卡片顶部 -->
+                    <div class="p-4 pb-3 flex items-start justify-between gap-2 border-b border-slate-100">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="font-mono text-xs font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">${item.id}</span>
+                            ${getModuleBadge(item.module)}
+                        </div>
+                        ${getPriorityBadge(item.priority)}
+                    </div>
+
+                    <!-- 卡片主体 -->
+                    <div class="p-4 flex-1 flex flex-col gap-3">
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-900 leading-snug">${item.title}</h3>
+                            <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">${item.description}</p>
+                        </div>
+
+                        <!-- 提出人与负责人 -->
+                        <div class="text-xs text-slate-500 space-y-1 bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-slate-400">提出人：</span>
+                                <span class="font-medium text-slate-700">${item.reporter}</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="text-slate-400">负责人：</span>
+                                ${assigneesHtml}
+                            </div>
+                        </div>
+
+                        <!-- 截图附件/占位区域 -->
+                        <div class="mt-auto">
+                            ${hasImg ? `
+                                <div class="relative group rounded-lg overflow-hidden border border-slate-200 cursor-pointer h-32 bg-slate-100" onclick="openImageModal('${item.id}')">
+                                    <img src="${imageMap[item.id]}" alt="${item.source}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
+                                    <div class="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-xs font-medium gap-1.5">
+                                        <i class="fa-solid fa-magnifying-glass-plus"></i> 点击放大查看（${item.source}）
+                                    </div>
+                                    <span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-slate-900/75 text-white text-[10px] font-medium">${item.source}</span>
+                                </div>
+                            ` : `
+                                <div class="rounded-lg border-2 border-dashed border-slate-200 hover:border-brand-400 bg-slate-50 hover:bg-blue-50/40 transition p-3 text-center cursor-pointer" onclick="openImageModal('${item.id}')">
+                                    <div class="flex items-center justify-center gap-2 text-slate-500">
+                                        <i class="fa-regular fa-image text-base text-brand-600"></i>
+                                        <span class="text-xs font-medium text-slate-700">来源：${item.source} 原始截图</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-400 mt-1 line-clamp-1">${item.note}</p>
+                                    <button type="button" onclick="event.stopPropagation(); triggerUpload('${item.id}')" class="mt-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium bg-white border border-slate-300 text-slate-700 hover:bg-brand-50 hover:text-brand-700 hover:border-brand-300 transition">
+                                        <i class="fa-solid fa-upload"></i> 上传原始截图
+                                    </button>
+                                </div>
+                            `}
+                        </div>
+                    </div>
+
+                    <!-- 卡片底部状态切换 -->
+                    <div class="px-4 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
+                        <span class="text-xs font-medium text-slate-500">当前状态</span>
+                        <select onchange="updateIssueStatus('${item.id}', this.value)"
+                            class="text-xs font-semibold px-2.5 py-1.5 rounded-lg border cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand-500 ${getStatusClasses(item.status)}">
+                            <option value="待处理" ${item.status === '待处理' ? 'selected' : ''}>待处理</option>
+                            <option value="排查中" ${item.status === '排查中' ? 'selected' : ''}>排查中</option>
+                            <option value="已修复待验证" ${item.status === '已修复待验证' ? 'selected' : ''}>已修复待验证</option>
+                            <option value="已完成" ${item.status === '已完成' ? 'selected' : ''}>已完成</option>
+                        </select>
+                    </div>
+                </article>
+                `;
+            }).join('');
+
+            // 渲染表格视图
+            tableBody.innerHTML = filtered.map(item => {
+                const hasImg = !!imageMap[item.id];
+                const assigneesText = item.assignees.map(a => `@${a}`).join(' ');
+                return `
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="py-3.5 px-4 font-mono text-xs font-bold text-slate-600 whitespace-nowrap">${item.id}</td>
+                    <td class="py-3.5 px-4 whitespace-nowrap">${getModuleBadge(item.module)}</td>
+                    <td class="py-3.5 px-4">
+                        <div class="font-semibold text-slate-900 text-xs sm:text-sm">${item.title}</div>
+                        <div class="text-xs text-slate-500 mt-0.5 leading-relaxed">${item.description}</div>
+                    </td>
+                    <td class="py-3.5 px-4 whitespace-nowrap">
+                        <div class="text-xs text-slate-700 font-medium">${item.reporter}</div>
+                        <div class="text-xs text-brand-700 mt-0.5">${assigneesText}</div>
+                    </td>
+                    <td class="py-3.5 px-4 whitespace-nowrap">${getPriorityBadge(item.priority)}</td>
+                    <td class="py-3.5 px-4 whitespace-nowrap">
+                        <select onchange="updateIssueStatus('${item.id}', this.value)"
+                            class="text-xs font-semibold px-2.5 py-1.5 rounded-lg border cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand-500 ${getStatusClasses(item.status)}">
+                            <option value="待处理" ${item.status === '待处理' ? 'selected' : ''}>待处理</option>
+                            <option value="排查中" ${item.status === '排查中' ? 'selected' : ''}>排查中</option>
+                            <option value="已修复待验证" ${item.status === '已修复待验证' ? 'selected' : ''}>已修复待验证</option>
+                            <option value="已完成" ${item.status === '已完成' ? 'selected' : ''}>已完成</option>
+                        </select>
+                    </td>
+                    <td class="py-3.5 px-4 whitespace-nowrap text-center">
+                        <button onclick="openImageModal('${item.id}')" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium ${hasImg ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'} transition">
+                            <i class="fa-regular fa-image"></i> ${item.source}${hasImg ? ' ✓' : ''}
+                        </button>
+                    </td>
+                </tr>
+                `;
+            }).join('');
+        }
+
+        // 更新问题状态并持久化
+        function updateIssueStatus(id, newStatus) {
+            const target = issues.find(i => i.id === id);
+            if (!target) return;
+            target.status = newStatus;
+
+            const savedStatuses = JSON.parse(localStorage.getItem(STORAGE_KEY_STATUS) || '{}');
+            savedStatuses[id] = newStatus;
+            localStorage.setItem(STORAGE_KEY_STATUS, JSON.stringify(savedStatuses));
+
+            renderIssues();
+            showToast(`已将 ${id} 状态更新为「${newStatus}」`);
+        }
+
+        // 切换视图
+        function switchView(view) {
+            currentView = view;
+            const btnCard = document.getElementById('btn-card-view');
+            const btnTable = document.getElementById('btn-table-view');
+
+            if (view === 'card') {
+                btnCard.className = 'flex-1 md:flex-none px-3 py-1.5 rounded-md text-xs font-medium bg-white text-brand-800 shadow-sm transition flex items-center justify-center gap-1.5';
+                btnTable.className = 'flex-1 md:flex-none px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5';
+            } else {
+                btnTable.className = 'flex-1 md:flex-none px-3 py-1.5 rounded-md text-xs font-medium bg-white text-brand-800 shadow-sm transition flex items-center justify-center gap-1.5';
+                btnCard.className = 'flex-1 md:flex-none px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5';
+            }
+            renderIssues();
+        }
+
+        // 重置筛选
+        function resetAllFilters() {
+            document.getElementById('search-input').value = '';
+            document.getElementById('filter-module').value = 'all';
+            document.getElementById('filter-owner').value = 'all';
+            document.getElementById('filter-status').value = 'all';
+            renderIssues();
+        }
+
+        // 触发本地上传
+        function triggerUpload(issueId) {
+            activeUploadIssueId = issueId;
+            document.getElementById('global-image-uploader').value = '';
+            document.getElementById('global-image-uploader').click();
+        }
+
+        // 处理选中的图片文件
+        function handleImageSelected(e) {
+            const file = e.target.files[0];
+            if (!file || !activeUploadIssueId) return;
+
+            if (!file.type.startsWith('image/')) {
+                showToast('请选择有效的图片文件');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function (evt) {
+                const dataUrl = evt.target.result;
+                imageMap[activeUploadIssueId] = dataUrl;
+                try {
+                    localStorage.setItem(STORAGE_KEY_IMAGES, JSON.stringify(imageMap));
+                    showToast(`已成功绑定 ${activeUploadIssueId} 的原始截图`);
+                } catch (err) {
+                    showToast(`图片已加载（超出浏览器本地存储上限，刷新后需重新上传）`);
+                }
+                renderIssues();
+                // 如果弹窗当前打开着该问题，刷新弹窗
+                const modal = document.getElementById('image-modal');
+                if (!modal.classList.contains('hidden')) {
+                    openImageModal(activeUploadIssueId);
+                }
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // 移除绑定图片
+        function removeIssueImage(issueId) {
+            delete imageMap[issueId];
+            localStorage.setItem(STORAGE_KEY_IMAGES, JSON.stringify(imageMap));
+            renderIssues();
+            openImageModal(issueId);
+            showToast(`已移除 ${issueId} 的绑定截图`);
+        }
+
+        // 打开图片预览弹窗
+        function openImageModal(issueId) {
+            const item = issues.find(i => i.id === issueId);
+            if (!item) return;
+
+            document.getElementById('modal-id').textContent = item.id;
+            document.getElementById('modal-source').textContent = `来源：${item.source}（${item.title}）`;
+            document.getElementById('modal-desc').textContent = item.description;
+
+            const body = document.getElementById('modal-body');
+            const uploadBtn = document.getElementById('modal-upload-btn');
+            const removeBtn = document.getElementById('modal-remove-btn');
+
+            uploadBtn.onclick = () => triggerUpload(item.id);
+            removeBtn.onclick = () => removeIssueImage(item.id);
+
+            if (imageMap[item.id]) {
+                body.innerHTML = `<img src="${imageMap[item.id]}" alt="${item.source}" class="max-w-full max-h-[62vh] rounded-lg shadow-md object-contain">`;
+                removeBtn.classList.remove('hidden');
+            } else {
+                body.innerHTML = `
+                    <div class="text-center max-w-md py-8">
+                        <div class="w-16 h-16 rounded-2xl bg-slate-200 text-slate-500 flex items-center justify-center mx-auto mb-4">
+                            <i class="fa-regular fa-image text-3xl"></i>
+                        </div>
+                        <h4 class="text-base font-bold text-slate-800">尚未上传「${item.source}」原始截图</h4>
+                        <p class="text-xs text-slate-500 mt-2 leading-relaxed">
+                            标注说明：${item.note}<br>
+                            由于浏览器安全限制，网页无法直接读取您电脑中的聊天截图文件路径。您可以点击下方按钮选择本地对应的 <strong>${item.source}</strong> 原图上传，上传后可随时放大查看。
+                        </p>
+                    </div>
+                `;
+                removeBtn.classList.add('hidden');
+            }
+
+            document.getElementById('image-modal').classList.remove('hidden');
+        }
+
+        // 关闭弹窗
+        function closeImageModal(e) {
+            if (!e || e.target.id === 'image-modal') {
+                document.getElementById('image-modal').classList.add('hidden');
+            }
+        }
+
+        // 导出 CSV / Excel 兼容格式（带 UTF-8 BOM 防乱码）
+        function exportToCSV() {
+            const headers = ['问题编号', '业务模块', '问题标题', '详细描述', '提出人', '负责人', '优先级', '当前状态', '来源截图', '备注'];
+            const rows = issues.map(i => [
+                i.id,
+                i.module,
+                i.title,
+                i.description,
+                i.reporter,
+                i.assignees.map(a => '@' + a).join(' '),
+                i.priority,
+                i.status,
+                i.source,
+                i.note
+            ].map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','));
+
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `管理驾驶舱项目_问题跟踪清单_${new Date().toISOString().slice(0, 10)}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast('已导出 CSV 文件（Excel 可直接打开）');
+        }
+
+        // Toast 提示
+        let toastTimer = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = msg;
+            toast.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 2600);
+        }
+
+        // 启动应用
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
